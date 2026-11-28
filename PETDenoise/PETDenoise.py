@@ -443,6 +443,16 @@ class PETDenoiseWidget(ScriptedLoadableModuleWidget):
         self.checkModelsButton.connect("clicked(bool)", lambda: self.updatePublishedModelCatalog(force=True))
         self.updateModelInfoBox()
 
+    # --- Castor DICOM Browser handoff ----------------------------------------------------------------------
+    # Optional: only Castor calls it (see Resources/Castor/handoff.json), after loading series for this module;
+    # nodesByRole maps the roles of handoff.json to the loaded nodes. Without Castor nothing changes here.
+    def castorHandoff(self, nodesByRole):
+        """The PET Castor loaded ('image'), as if picked in the input selector."""
+        for node in nodesByRole.get("image") or []:
+            if node.IsA("vtkMRMLScalarVolumeNode") and not node.IsA("vtkMRMLLabelMapVolumeNode"):
+                self.inputVolumeSelector.setCurrentNode(node)
+                return
+
     @staticmethod
     def _volumeSelector(toolTip):
         selector = slicer.qMRMLNodeComboBox()

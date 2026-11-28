@@ -10,6 +10,7 @@ set(MODULE_PYTHON_RESOURCES
   Resources/Icons/${MODULE_NAME}.png
   Resources/Images/banner.jpg
   Resources/Images/logo.png
+  Resources/Castor/handoff.json
   Resources/UI/${MODULE_NAME}.ui
   )
 

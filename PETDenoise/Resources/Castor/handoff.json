@@ -1,0 +1,29 @@
+{
+  "castorHandoff": 1,
+  "program": "Belenos",
+  "logo": "../Images/logo.png",
+  "apps": [
+    {
+      "id": "belenos.denoise",
+      "title": "PET denoise",
+      "module": "PETDenoise",
+      "priority": 5,
+      "roles": [
+        {
+          "role": "image",
+          "required": true,
+          "match": {
+            "modality": [
+              "PT"
+            ],
+            "kind": [
+              "pet-static"
+            ],
+            "notText": "\\bmip\\b|screen ?(shot|capture)|secondary capture|\\breport\\b|rapor|dose ?(info|report)|protocol|scout|topogram|localizer|surview"
+          }
+        }
+      ],
+      "handoff": "castorHandoff"
+    }
+  ]
+}
