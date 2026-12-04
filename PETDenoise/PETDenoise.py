@@ -55,6 +55,37 @@ PUBLISHED_MODELS = (
      "51a8ce1b383f3803bdace09f4a6e5e9ee63e8c51b48ef6476b8cac477763bb87"),
 )
 
+# Optional packages MONAI imports at start-up (all its submodules are loaded) although the networks used here never
+# need them; torchvision alone pulls in torch._dynamo and sympy. Hiding them while MONAI loads halves its import time
+# (7.8 -> 3.8 s with CUDA torch) and keeps ~190 MB less RAM in Slicer, with identical network outputs (measured
+# 2026-12-04). They are only hidden during that one import, so anything importing them later gets the real package.
+MONAI_SKIPPED_OPTIONAL_PACKAGES = ("torchvision", "pandas", "matplotlib", "sklearn", "ignite", "pyarrow", "tifffile",
+                                   "cv2", "networkx", "nibabel")
+
+
+def importMonai():
+    """Import MONAI without its unused optional dependencies (nothing to do when it is already imported).
+    Raises ImportError when MONAI is not installed, like a plain "import monai"."""
+    import importlib
+    import sys
+    if sys.modules.get("monai") is not None:
+        return sys.modules["monai"]
+    hidden = [name for name in MONAI_SKIPPED_OPTIONAL_PACKAGES if name not in sys.modules]
+    for name in hidden:
+        sys.modules[name] = None  # "import name" raises ImportError, which MONAI's optional_import tolerates
+    try:
+        return importlib.import_module("monai")
+    except Exception:
+        # not installed, or a MONAI version that needs one of them: forget the partial import, import it normally
+        for name in [m for m in sys.modules if m == "monai" or m.startswith("monai.")]:
+            del sys.modules[name]
+    finally:
+        for name in hidden:
+            if name in sys.modules and sys.modules[name] is None:
+                del sys.modules[name]
+    return importlib.import_module("monai")
+
+
 # Panel defaults. Applied before every sidecar (.txt), so a key missing from one model's sidecar never
 # silently inherits the value left over from the previously selected model.
 DEFAULT_PARAMETERS = {
@@ -644,7 +675,7 @@ class PETDenoiseWidget(ScriptedLoadableModuleWidget):
             return False
         for moduleName, requirement in (("monai", "monai"), ("einops", EINOPS_REQUIREMENT)):
             try:
-                importlib.import_module(moduleName)
+                importMonai() if moduleName == "monai" else importlib.import_module(moduleName)
                 continue
             except ImportError:
                 pass
@@ -662,7 +693,7 @@ class PETDenoiseWidget(ScriptedLoadableModuleWidget):
                 qt.QApplication.restoreOverrideCursor()
             importlib.invalidate_caches()
             try:
-                importlib.import_module(moduleName)
+                importMonai() if moduleName == "monai" else importlib.import_module(moduleName)
             except ImportError:
                 slicer.util.errorDisplay(f"{moduleName} was installed but cannot be imported yet. Restart Slicer.")
                 return False
@@ -1099,6 +1130,7 @@ class PETDenoiseLogic(ScriptedLoadableModuleLogic):
         """Class structure and attribute names (unet / model / gcfn) unchanged, so existing .pth files load."""
         import torch.nn as nn
         import torch.nn.functional as F
+        importMonai()
         from monai import __version__ as monaiVersion
         from monai.networks.nets import UNet, SwinUNETR
         from packaging import version
@@ -1220,6 +1252,7 @@ class PETDenoiseLogic(ScriptedLoadableModuleLogic):
 
     def run(self, inputNode, ctNode, modelPath, params, outputName, forceCPU=False, log=None):
         import torch
+        importMonai()
         from monai.inferers import sliding_window_inference
 
         log = log or logging.info
